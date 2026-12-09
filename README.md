@@ -14,8 +14,9 @@ issues, so each event is reported once.
 
 ## Behaviour
 
-- **Allowlist is empty on purpose:** every force-push and branch deletion alerts,
-  including the org owner's own (and branches deleted after merging a PR).
+- **Allowlist is empty on purpose:** every force-push and every deletion of `main`
+  alerts, including the org owner's own. Deleting other branches (for example after
+  merging a PR) is ignored.
   To skip an account later, set `GUARDIAN_ALLOWLIST` (comma-separated logins).
 - **Mode `alert`** (default): report only.
   **Mode `restore`**: also move a force-pushed branch back to its previous commit,
@@ -31,7 +32,8 @@ issues, so each event is reported once.
 | `GUARDIAN_ORG` | `Cuoral` | Organization to watch |
 | `GUARDIAN_ALERT_REPO` | `security-alerts` | Private repo where alerts are opened |
 | `GUARDIAN_ALLOWLIST` | empty | Logins to ignore |
-| `GUARDIAN_BRANCHES` | `*` | Branches to watch (`*` = all) |
+| `GUARDIAN_BRANCHES` | `*` | Branches watched for force-pushes (`*` = all) |
+| `GUARDIAN_DELETION_BRANCHES` | `main` | Branches watched for deletion (`*` = all) |
 | `GUARDIAN_EVENTS` | `force_push,branch_deletion` | Event types to watch |
 | `GUARDIAN_MODE` | `alert` | `alert` or `restore` |
 | `GUARDIAN_LOOKBACK_HOURS` | `6` | How far back to look (covers a monitor being down up to this long) |

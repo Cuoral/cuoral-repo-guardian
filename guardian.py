@@ -33,6 +33,7 @@ class Config:
         self.alert_repo = os.environ.get("GUARDIAN_ALERT_REPO", "security-alerts")
         self.allowlist = {login.lower() for login in env_list("GUARDIAN_ALLOWLIST")}
         self.branches = env_list("GUARDIAN_BRANCHES", "*")
+        self.deletion_branches = env_list("GUARDIAN_DELETION_BRANCHES", "main")
         self.events = env_list("GUARDIAN_EVENTS", "force_push,branch_deletion")
         self.mode = os.environ.get("GUARDIAN_MODE", "alert")
         self.dry_run = os.environ.get("GUARDIAN_DRY_RUN") == "1"
@@ -112,9 +113,9 @@ def login(cfg):
     return client, list(client.paginate(f"/orgs/{cfg.org}/repos?type=all&per_page=100"))
 
 
-def watched(cfg, ref):
-    branch = ref.removeprefix("refs/heads/")
-    return "*" in cfg.branches or branch in cfg.branches
+def watched(cfg, event_type, ref):
+    branches = cfg.deletion_branches if event_type == "branch_deletion" else cfg.branches
+    return "*" in branches or ref.removeprefix("refs/heads/") in branches
 
 
 def new_events(gh, cfg, repo, since, handled):
@@ -125,7 +126,7 @@ def new_events(gh, cfg, repo, since, handled):
             when = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
             actor = (event.get("actor") or {}).get("login", "unknown")
             if (key in handled or when < since or actor.lower() in cfg.allowlist
-                    or not watched(cfg, event["ref"])):
+                    or not watched(cfg, event_type, event["ref"])):
                 continue
             yield key, event
 

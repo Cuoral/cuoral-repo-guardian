@@ -81,6 +81,15 @@ class RunTests(unittest.TestCase):
         guardian.run(gh, config(GUARDIAN_ALLOWLIST="Electr-OP", GUARDIAN_BRANCHES="main"), REPOS, now=NOW)
         self.assertEqual(gh.writes, [])
 
+    def test_deletions_only_watched_on_main_by_default(self):
+        gh = FakeGitHub({("cuoral-portal", "branch_deletion"): [
+            event(10, kind="branch_deletion", ref="refs/heads/feature/merged"),
+            event(11, kind="branch_deletion"),
+        ]})
+        guardian.run(gh, config(), REPOS, now=NOW)
+        self.assertEqual(len(gh.issues), 1)
+        self.assertIn("cuoral-portal:11", gh.issues[0]["body"])
+
     def test_dry_run_writes_nothing(self):
         gh = FakeGitHub({("cuoral-portal", "branch_deletion"): [event(5, kind="branch_deletion")]})
         guardian.run(gh, config(GUARDIAN_DRY_RUN="1"), REPOS, now=NOW)
@@ -101,10 +110,10 @@ class RunTests(unittest.TestCase):
         self.assertIn("Not restored", moved.issues[-1]["body"])
 
     def test_restore_recreates_deleted_branch(self):
-        gh = FakeGitHub({("cuoral-portal", "branch_deletion"): [event(9, kind="branch_deletion", ref="refs/heads/dev")]})
+        gh = FakeGitHub({("cuoral-portal", "branch_deletion"): [event(9, kind="branch_deletion")]})
         guardian.run(gh, config(GUARDIAN_MODE="restore"), REPOS, now=NOW)
         self.assertEqual(gh.writes[0], ("POST", "/repos/Cuoral/cuoral-portal/git/refs",
-                                        {"ref": "refs/heads/dev", "sha": "a" * 40}))
+                                        {"ref": "refs/heads/main", "sha": "a" * 40}))
 
     def test_api_error_fails_the_run(self):
         gh = FakeGitHub({})
