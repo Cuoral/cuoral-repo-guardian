@@ -1,0 +1,33 @@
+name: Repo guardian
+
+# Runs guardian.py every 5 minutes (GitHub may start scheduled runs late).
+# Stays off until the repository variable GUARDIAN_ENABLED is "true",
+# so it never fails before the App secrets exist.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: guardian
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.repository == 'Cuoral/cuoral-repo-guardian' && vars.GUARDIAN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check for force-pushes and branch deletions
+        env:
+          GUARDIAN_APP_ID: ${{ secrets.GUARDIAN_APP_ID }}
+          GUARDIAN_APP_PRIVATE_KEY: ${{ secrets.GUARDIAN_APP_PRIVATE_KEY }}
+          GUARDIAN_MODE: ${{ vars.GUARDIAN_MODE || 'alert' }}
+          GUARDIAN_ALLOWLIST: ${{ vars.GUARDIAN_ALLOWLIST }}
+        # Logs are public: guardian.py prints only counts unless GUARDIAN_VERBOSE=1. Never set it here.
+        run: python3 guardian.py

@@ -1,0 +1,82 @@
+# Runs guardian.py every 5 minutes. Needs the Secret "guardian-app" (keys: app-id, private-key),
+# created by hand: see README.md. It has no Kubernetes API access.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: guardian
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 240
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: guardian
+              # python:3.12-slim (multi-arch index), pinned so the image cannot change underneath us.
+              image: docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+              command: ["python3", "/app/guardian.py"]
+              env:
+                - name: GUARDIAN_APP_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: guardian-app
+                      key: app-id
+                - name: GUARDIAN_APP_PRIVATE_KEY_FILE
+                  value: /secrets/private-key
+                - name: GUARDIAN_MODE
+                  value: alert
+                - name: GUARDIAN_ALLOWLIST
+                  value: ""
+                - name: TMPDIR
+                  value: /tmp
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+                - name: app-key
+                  mountPath: /secrets
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: script
+              configMap:
+                name: guardian-script
+            - name: app-key
+              secret:
+                secretName: guardian-app
+                defaultMode: 0440
+                items:
+                  - key: private-key
+                    path: private-key
+            - name: tmp
+              emptyDir:
+                medium: Memory
+                sizeLimit: 1Mi

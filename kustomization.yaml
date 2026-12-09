@@ -1,0 +1,12 @@
+# Apply with: kubectl apply -k .
+# The script is packed into a ConfigMap from the same guardian.py the GitHub Action runs.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: repo-guardian
+resources:
+  - k8s/namespace.yaml
+  - k8s/cronjob.yaml
+configMapGenerator:
+  - name: guardian-script
+    files:
+      - guardian.py
