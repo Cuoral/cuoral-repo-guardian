@@ -19,6 +19,10 @@ spec:
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false
+          # The production node pool is arm64-only and tainted; GKE adds the matching
+          # toleration for pods that select arm64 (same as the backend chart's values-gke.yaml).
+          nodeSelector:
+            kubernetes.io/arch: arm64
           securityContext:
             runAsNonRoot: true
             runAsUser: 65534
