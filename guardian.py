@@ -105,6 +105,9 @@ def login(cfg):
         app = GitHub(None)
         auth = f"Bearer {app_jwt(app_id, key)}"
         installation = app.request("GET", f"/orgs/{cfg.org}/installation", auth=auth)[0]
+        # A restore is itself a force-push by this App. Reacting to it would undo the
+        # restore, then undo that, forever, so the App's own account is always trusted.
+        cfg.allowlist.add(f"{installation['app_slug']}[bot]".lower())
         token = app.request("POST", f"/app/installations/{installation['id']}/access_tokens",
                             body={}, auth=auth)[0]["token"]
         client = GitHub(token)
