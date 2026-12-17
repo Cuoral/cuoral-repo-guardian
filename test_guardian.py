@@ -115,6 +115,31 @@ class RunTests(unittest.TestCase):
         self.assertEqual(gh.writes[0], ("POST", "/repos/Cuoral/cuoral-portal/git/refs",
                                         {"ref": "refs/heads/main", "sha": "a" * 40}))
 
+    def test_app_login_ignores_its_own_restores(self):
+        """A restore is itself a force-push; reacting to it flips the branch back forever."""
+        def api(method, path, body=None, auth=None):
+            if path == "/orgs/Cuoral/installation":
+                return {"id": 1, "app_slug": "cuoral-repo-guardian"}, ""
+            return {"token": "t"}, ""
+
+        env = {"GUARDIAN_APP_ID": "1", "GUARDIAN_APP_PRIVATE_KEY": "key"}
+        cfg = config()
+        with mock.patch.dict(os.environ, env), mock.patch.object(guardian, "app_jwt", return_value="jwt"), \
+                mock.patch.object(guardian.GitHub, "request", side_effect=api), \
+                mock.patch.object(guardian.GitHub, "paginate", return_value=iter(REPOS)):
+            guardian.login(cfg)
+
+        gh = FakeGitHub({("cuoral-portal", "force_push"): [
+            event(1, actor="electr-OP"),
+            event(2, actor="cuoral-repo-guardian[bot]", before="b" * 40, after="a" * 40),
+        ]}, branches={("cuoral-portal", "main"): "b" * 40})
+        cfg.mode = "restore"
+        guardian.run(gh, cfg, REPOS, now=NOW)
+        patches = [w for w in gh.writes if w[0] == "PATCH"]
+        self.assertEqual(patches, [("PATCH", "/repos/Cuoral/cuoral-portal/git/refs/heads/main",
+                                    {"sha": "a" * 40, "force": True})])
+        self.assertEqual(len(gh.issues), 1)
+
     def test_api_error_fails_the_run(self):
         gh = FakeGitHub({})
         gh.get = mock.Mock(side_effect=urllib.error.HTTPError("x", 500, "err", {}, None))
